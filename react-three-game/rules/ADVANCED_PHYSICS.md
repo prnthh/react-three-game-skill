@@ -1,49 +1,22 @@
-# Crashcat physics
+# Box3D physics
 
-Crashcat is an optional adapter that advances its own physics world from R3F frames. Keep application simulation timing in the host.
+Use `react-three-game/physics` for prefab collision and capsule movement. Author `BoxCollider` and `MeshCollider` components independently of rendered geometry. `compilePrefabColliders` expands packed instances and applies their world transforms.
 
-Register the physics component and mount one runtime inside the prefab. The runtime
-advances physics in Play mode; component schemas supply inspector controls.
+```ts
+import { ColliderWorld, compilePrefabColliders } from 'react-three-game/physics';
 
-```tsx
-import { GameCanvas, PrefabRoot, registerComponent } from 'react-three-game/viewer';
-import { CrashcatPhysicsComponent, CrashcatRuntime } from 'react-three-game/plugins/crashcat';
-
-registerComponent(CrashcatPhysicsComponent);
-
-// level is the app's prefab document.
-<GameCanvas>
-  <PrefabRoot data={level}>
-    <CrashcatRuntime />
-  </PrefabRoot>
-</GameCanvas>
-```
-
-For an editor, mount `CrashcatRuntime` as a child of `PrefabEditor`.
-
-Add physics alongside a node's visual components:
-
-```json
-{
-  "physics": {
-    "type": "CrashcatPhysics",
-    "properties": { "type": "dynamic", "colliders": "ball", "friction": 0.6 }
-  }
+// Build once from the level's prefab. Dispose the world when unloading it.
+const world = new ColliderWorld(compilePrefabColliders(level), { radius: 0.35 });
+try {
+  const result = world.move([0, 1, 0], 1.8, [0, -2, 0], 1 / 60);
+  // Read result.position, result.velocity and result.grounded.
+} finally {
+  world.dispose();
 }
 ```
 
-| Property | Values |
-| --- | --- |
-| `type` | `fixed`, `dynamic`, `kinematicPosition`, `kinematicVelocity` |
-| `colliders` | `cuboid`, `ball`, `capsule`, `cylinder`, `hull`, `trimesh` |
-| `sensor` | Enables trigger contacts |
-| `linearVelocity`, `angularVelocity` | Initial velocity tuples |
-| `friction`, `restitution` | Surface response |
-| `collisionEnterEventName`, `collisionExitEventName` | Collision event names |
-| `sensorEnterEventName`, `sensorExitEventName` | Sensor event names |
+`move` takes the capsule's foot position, total height, velocity, and step duration. Keep the fixed-step loop and movement rules in the host.
 
-Call `useGameObject()` (or pass a local node ID) in the component body. Inside the frame callback, read its `.getComponent(RIGID_BODY_COMPONENT)` handle; import `RIGID_BODY_COMPONENT` from the Crashcat plugin. It returns null until the body mounts; instance scoping is automatic. Drive active bodies through the Crashcat handle; use document edits for authored settings.
+For dynamic or kinematic bodies, use the `b3` bindings and pass the same native world to `CapsuleMover`. During Play, gather input before the physics step and copy completed body poses into Three.js objects afterward. Use document edits for authored transforms and settings.
 
-Input/controller frame callbacks use priority `-2`, before the physics step at `-1`. Check Play mode and body availability. Reuse scratch vectors and keep input state in refs.
-
-Contact events include source/target entity IDs and node IDs, plus an optional collision normal. Listen with `useGameEvent`; a Sound component can listen through its `eventName` property.
+The Village demo shows terrain meshes, dynamic props, and jointed ragdolls in one Box3D world. [Village demo](../../../docs/app/demo/village/page.tsx) · [Box3D runtime](../../../docs/app/demo/components/box3d/Box3DRuntime.tsx)
